@@ -1,0 +1,57 @@
+# modbus2lora configuration - single source of truth for node firmware, gateway firmware and the simulator.
+# After editing run `make gen` (PlatformIO runs it automatically before every build).
+
+config_version: 2
+
+gateway:
+  id: gw01                    # used in MQTT topics: m2l/<gateway>/<node>/<device>/telemetry
+  allow_legacy: false         # accept plaintext v1 frames (unauthenticated!) from old nodes
+
+node:
+  id: 1                       # 1..65534, unique per node on the same LoRa channel
+  poll_interval_s: 60         # default poll period (per-device override: interval_s). See docs/NETWORK_SIMULATION.md for the duty budget
+  jitter_s: 5                 # random extra delay per cycle to avoid synchronised collisions
+  heartbeat_s: 600
+  aggregation_window_ms: 2000 # samples arriving within this window share one LoRa frame
+  ack: true                   # request an application-level ACK from the gateway
+  security:
+    mode: secure              # secure (AES-CCM sessions, needs config/keys.yaml) | legacy (plaintext; also needs gateway.allow_legacy)
+  tx_retries: 3
+  modbus:
+    baud: 9600
+    parity: N                 # N | E | O
+    stop_bits: 1
+    timeout_ms: 500
+    retries: 2
+  lora:                       # EBYTE E22-900T22D (868 MHz band), UART transparent mode
+    air_rate: 9600            # 2400 | 4800 | 9600 | 19200 | 38400 | 62500 bps (2400 needs >= 120 s polling to stay near 1 % duty)
+    channel: 18               # 850.125 + CH MHz  ->  18 = 868.125 MHz (verify local regulations)
+    power_dbm: 22             # 22 | 17 | 13 | 10
+    duty_cycle_pct: 1.0       # enforced on-air budget (EU868 sub-band g1 = 1 %)
+
+devices:
+  - name: energy_meter
+    slave: 1
+    function: holding
+    start: 0
+    interval_s: 60
+    registers:
+      - {name: voltage, offset: 0, type: u16, scale: 0.1,   unit: V}
+      - {name: current, offset: 1, type: u16, scale: 0.001, unit: A}
+      - {name: power,   offset: 2, type: s32, scale: 1,     unit: W}
+      - {name: energy,  offset: 4, type: u32, scale: 0.01,  unit: kWh, word_order: little}
+
+  - name: climate_probe
+    slave: 2
+    function: input
+    start: 0
+    registers:
+      - {name: temperature, offset: 0, type: s16, scale: 0.1, unit: "°C"}
+      - {name: humidity,    offset: 1, type: u16, scale: 0.1, unit: "%"}
+
+  - name: flow_meter
+    slave: 3
+    function: holding
+    start: 100
+    registers:
+      - {name: flow_rate, offset: 0, type: f32, unit: "m3/h"}

@@ -1,0 +1,13 @@
+build/
+.pio/
+.vscode/
+__pycache__/
+*.pyc
+backend/.env
+backend/mosquitto/passwd
+backend/mosquitto/acl
+backend/mosquitto/certs/
+firmware/gateway/include/secrets.h
+firmware/gateway/include/ca_cert.h
+config/keys.yaml
+*.o

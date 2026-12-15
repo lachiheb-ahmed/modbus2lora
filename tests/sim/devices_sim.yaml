@@ -1,0 +1,39 @@
+# Fast-cadence configuration used only by the executable system tests (tests/sim/run_system_tests.py).
+config_version: 2
+gateway:
+  id: gw01
+node:
+  id: 1
+  poll_interval_s: 5
+  jitter_s: 1
+  heartbeat_s: 20
+  aggregation_window_ms: 500
+  ack: true
+  tx_retries: 3
+  security:
+    mode: secure
+  modbus: {baud: 9600, parity: N, stop_bits: 1, timeout_ms: 300, retries: 1}
+  lora: {air_rate: 9600, channel: 18, power_dbm: 22, duty_cycle_pct: 50.0}
+devices:
+  - name: energy_meter
+    slave: 1
+    function: holding
+    start: 0
+    registers:
+      - {name: voltage, offset: 0, type: u16, scale: 0.1,   unit: V}
+      - {name: current, offset: 1, type: u16, scale: 0.001, unit: A}
+      - {name: power,   offset: 2, type: s32, scale: 1,     unit: W}
+      - {name: energy,  offset: 4, type: u32, scale: 0.01,  unit: kWh, word_order: little}
+  - name: climate_probe
+    slave: 2
+    function: input
+    start: 0
+    registers:
+      - {name: temperature, offset: 0, type: s16, scale: 0.1, unit: "°C"}
+      - {name: humidity,    offset: 1, type: u16, scale: 0.1, unit: "%"}
+  - name: flow_meter
+    slave: 3
+    function: holding
+    start: 100
+    registers:
+      - {name: flow_rate, offset: 0, type: f32, unit: "m3/h"}

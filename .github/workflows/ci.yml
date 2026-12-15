@@ -1,0 +1,103 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  core-tests:
+    name: Core tests (C sanitizers, fuzz replay, Python, docs)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install pyyaml cryptography
+      - run: make test
+
+  lint:
+    name: Python lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install ruff
+      - run: ruff check tools tests
+      - run: shellcheck -x backend/init.sh backend/lib.sh backend/gen-certs.sh tools/cross_test.sh
+
+  firmware-syntax:
+    name: Firmware type-check (host)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install pyyaml
+      - run: make firmware-syntax
+
+  system-tests:
+    name: System tests (real firmware sources as host processes)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install pyyaml cryptography
+      - run: make sim-build
+      - run: make system-test
+
+  cross-arch:
+    name: Core on Cortex-M4 / ARM32 / PowerPC32 big-endian (qemu)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq gcc-arm-none-eabi gcc-arm-linux-gnueabihf gcc-powerpc-linux-gnu qemu-user
+      - run: make cross-test
+      - run: make stack-report
+
+  fuzz-smoke:
+    name: Fuzz smoke (libFuzzer, 60 s, clean checkout)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq clang
+      - run: make fuzz FUZZ_SECONDS=60
+      - name: Keep crash artifacts
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fuzz-artifacts
+          path: build/fuzz-artifacts/
+          if-no-files-found: ignore
+
+  firmware:
+    name: Firmware build (${{ matrix.project }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [node, gateway]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - uses: actions/cache@v4
+        with:
+          path: ~/.platformio
+          key: pio-${{ matrix.project }}-${{ hashFiles('firmware/*/platformio.ini') }}
+      - run: pip install platformio pyyaml
+      - name: Placeholder secrets (CI only; the build hook generates ephemeral node keys)
+        if: matrix.project == 'gateway'
+        run: cp firmware/gateway/include/secrets.example.h firmware/gateway/include/secrets.h
+      - run: pio run -d firmware/${{ matrix.project }}
+
+  backend:
+    name: Backend config check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cp backend/.env.example backend/.env && touch backend/mosquitto/passwd backend/mosquitto/acl
+      - run: docker compose -f backend/docker-compose.yml config -q
+      - run: docker compose -f backend/docker-compose.yml -f backend/docker-compose.tls.yml config -q
+      - run: python3 -c "import json;json.load(open('backend/grafana/dashboards/m2l-overview.json'))"

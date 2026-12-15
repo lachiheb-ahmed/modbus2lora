@@ -1,0 +1,8 @@
+{
+  "name": "e22_ebyte",
+  "version": "1.0.0",
+  "description": "Minimal EBYTE E22 (SX126x) UART module configurator: read-compare-write, normal/config mode",
+  "license": "MIT",
+  "frameworks": "arduino",
+  "build": { "srcDir": "." }
+}

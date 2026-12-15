@@ -1,0 +1,7 @@
+{
+  "name": "m2l_core",
+  "version": "1.0.0",
+  "description": "Portable Modbus RTU master + M2L LoRa framing core (C99, no heap)",
+  "license": "MIT",
+  "build": { "srcDir": "." }
+}

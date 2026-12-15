@@ -1,0 +1,9 @@
+# TLS override: docker compose -f docker-compose.yml -f docker-compose.tls.yml up -d
+# Requires ./gen-certs.sh to have been run. Publishes 8883 (TLS); plain 1883 is bound to loopback via MQTT_PLAIN_BIND.
+services:
+  mosquitto:
+    ports:
+      - "8883:8883"
+    volumes:
+      - ./mosquitto/mosquitto.tls.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./mosquitto/certs:/mosquitto/certs:ro

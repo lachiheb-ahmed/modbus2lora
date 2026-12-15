@@ -1,0 +1,339 @@
+{
+  "uid": "m2l-overview",
+  "title": "modbus2lora - Overview",
+  "tags": [
+    "modbus2lora"
+  ],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 2,
+  "refresh": "30s",
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "node",
+        "label": "Node",
+        "type": "query",
+        "datasource": {
+          "type": "influxdb",
+          "uid": "m2l-influx"
+        },
+        "query": "import \"influxdata/influxdb/schema\"\nschema.tagValues(bucket: \"m2l\", tag: \"node\")",
+        "refresh": 2,
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": "$__all"
+        }
+      },
+      {
+        "name": "device",
+        "label": "Device",
+        "type": "query",
+        "datasource": {
+          "type": "influxdb",
+          "uid": "m2l-influx"
+        },
+        "query": "import \"influxdata/influxdb/schema\"\nschema.tagValues(bucket: \"m2l\", tag: \"device\")",
+        "refresh": 2,
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".*",
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": "$__all"
+        }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Measurements",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "m2l-influx"
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "m2l-influx"
+          },
+          "query": "from(bucket: \"m2l\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"m2l\" and r.device =~ /^${device:regex}$/ and r.node =~ /^${node:regex}$/)\n  |> filter(fn: (r) => r._field != \"rssi\" and r._field != \"seq\")\n  |> aggregateWindow(every: v.windowPeriod, fn: mean, createEmpty: false)",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "lineWidth": 1,
+            "spanNulls": true
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 2,
+      "type": "table",
+      "title": "Latest values (24 h)",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "m2l-influx"
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 0,
+        "y": 10
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "m2l-influx"
+          },
+          "query": "from(bucket: \"m2l\")\n  |> range(start: -24h)\n  |> filter(fn: (r) => r._measurement == \"m2l\" and r.device =~ /^${device:regex}$/ and r.node =~ /^${node:regex}$/)\n  |> filter(fn: (r) => r._field != \"rssi\" and r._field != \"seq\")\n  |> last()\n  |> group()\n  |> keep(columns: [\"device\", \"_field\", \"_value\", \"_time\"])",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "LoRa RSSI per node (dBm)",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "m2l-influx"
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 12,
+        "x": 12,
+        "y": 10
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "m2l-influx"
+          },
+          "query": "from(bucket: \"m2l\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"m2l\" and r._field == \"rssi\" and r.node =~ /^${node:regex}$/)\n  |> group(columns: [\"node\"])\n  |> aggregateWindow(every: v.windowPeriod, fn: mean, createEmpty: false)",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "dBm",
+          "min": -130,
+          "max": -40,
+          "custom": {
+            "lineWidth": 1
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Seconds since last frame",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "m2l-influx"
+      },
+      "gridPos": {
+        "h": 6,
+        "w": 8,
+        "x": 0,
+        "y": 19
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "m2l-influx"
+          },
+          "query": "from(bucket: \"m2l\")\n  |> range(start: -24h)\n  |> filter(fn: (r) => r._measurement == \"m2l\" and r._field == \"seq\")\n  |> group(columns: [\"node\"])\n  |> last()\n  |> map(fn: (r) => ({r with _value: float(v: int(v: now()) - int(v: r._time)) / 1000000000.0}))\n  |> group()\n  |> keep(columns: [\"node\", \"_value\"])",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 300
+              },
+              {
+                "color": "red",
+                "value": 1800
+              }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Node Modbus error counter (heartbeat)",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "m2l-influx"
+      },
+      "gridPos": {
+        "h": 6,
+        "w": 16,
+        "x": 8,
+        "y": 19
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "m2l-influx"
+          },
+          "query": "from(bucket: \"m2l\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"m2l_heartbeat\" and r._field == \"mb_errors\")\n  |> group(columns: [\"node\"])\n  |> aggregateWindow(every: v.windowPeriod, fn: max, createEmpty: false)",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Gateway drops and refusals (cumulative)",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "m2l-influx"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 25
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "m2l-influx"
+          },
+          "query": "from(bucket: \"m2l\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"m2l_gateway\" and contains(value: r._field, set: [\"backpressure\",\"msgs_dropped\",\"ack_dropped\",\"ack_send_fail\",\"publish_fail\",\"nonfinite\"]))\n  |> aggregateWindow(every: v.windowPeriod, fn: max, createEmpty: false)",
+          "refId": "A"
+        }
+      ],
+      "description": "backpressure = DATA frames refused (not acknowledged) because the MQTT queue was full; msgs_dropped must stay 0."
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Security events (cumulative)",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "m2l-influx"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 25
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "m2l-influx"
+          },
+          "query": "from(bucket: \"m2l\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"m2l_gateway\" and contains(value: r._field, set: [\"sec_auth\",\"sec_replay\",\"sec_state\",\"unknown_node\",\"legacy_rejected\",\"join_requests\",\"sessions_promoted\"]))\n  |> aggregateWindow(every: v.windowPeriod, fn: max, createEmpty: false)",
+          "refId": "A"
+        }
+      ],
+      "description": "sec_auth = forged/corrupted authenticated frames, sec_replay = replays, sec_state = frames of unknown or expired sessions."
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "MQTT queue depth / high-water",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "m2l-influx"
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 0,
+        "y": 33
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "m2l-influx"
+          },
+          "query": "from(bucket: \"m2l\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r._measurement == \"m2l_gateway\" and contains(value: r._field, set: [\"queue_depth\",\"queue_hw\"]))\n  |> aggregateWindow(every: v.windowPeriod, fn: max, createEmpty: false)",
+          "refId": "A"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "type": "table",
+      "title": "Node diagnostics (last heartbeat)",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "m2l-influx"
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 12,
+        "x": 12,
+        "y": 33
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "influxdb",
+            "uid": "m2l-influx"
+          },
+          "query": "from(bucket: \"m2l\")\n  |> range(start: -24h)\n  |> filter(fn: (r) => r._measurement == \"m2l_heartbeat\" and r.node =~ /^${node:regex}$/)\n  |> last()\n  |> group()\n  |> keep(columns: [\"node\", \"_field\", \"_value\", \"_time\"])",
+          "refId": "A"
+        }
+      ],
+      "description": "missed_polls, tx_drops, reset_reason (1 = watchdog), radio_faults, wd_stalls, cfg_match (false = node and gateway use different register maps)."
+    }
+  ]
+}
